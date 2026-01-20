@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  passwordHash  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Subscription
+  subscriptionTier String @default("free") // free, pro, team
+  subscriptionEndsAt DateTime?
+  
+  // Usage tracking
+  interviewsThisMonth Int @default(0)
+  lastResetDate DateTime @default(now())
+  
+  sessions      InterviewSession[]
+  
+  @@map("users")
+}
+
+model InterviewSession {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Session config
+  interviewType     String   // behavioral, system_design, technical_communication
+  experienceLevel   String   // junior, mid, senior
+  focusAreas        String[] // Array of focus areas
+  durationMinutes   Int      @default(30)
+  
+  // State
+  status            String   @default("not_started") // not_started, in_progress, completed, abandoned
+  currentQuestionNumber Int  @default(0)
+  totalQuestions    Int      @default(0)
+  
+  // Timestamps
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  // Session data
+  questionsAsked    String[] // Array of question texts
+  topicsCovered     String[] // Array of topics
+  
+  // Relations
+  responses         InterviewResponse[]
+  report            InterviewReport?
+  
+  @@map("interview_sessions")
+  @@index([userId, status])
+  @@index([createdAt])
+}
+
+model InterviewResponse {
+  id                String   @id @default(cuid())
+  sessionId         String
+  session           InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  
+  questionNumber    Int
+  questionText      String
+  questionCategory  String
+  
+  userResponse      String   @db.Text
+  
+  // Evaluation scores
+  completenessScore Float
+  clarityScore      Float
+  technicalDepthScore Float
+  
+  // Feedback
+  strengths         String[] // Array of strength points
+  weaknesses        String[] // Array of improvement areas
+  immediateFeedback String   @db.Text
+  
+  // STAR analysis (for behavioral)
+  starAnalysis      Json?
+  
+  // System design analysis
+  designAnalysis    Json?
+  
+  // Follow-ups
+  followUpQuestions String[] // Array of follow-up questions asked
+  
+  createdAt         DateTime @default(now())
+  
+  @@map("interview_responses")
+  @@index([sessionId])
+}
+
+model InterviewReport {
+  id                String   @id @default(cuid())
+  sessionId         String   @unique
+  session           InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  
+  // Overall scores
+  overallScore      Float
+  performanceLevel  String   // Excellent, Good, Needs Work
+  
+  // Summary
+  executiveSummary  String   @db.Text
+  
+  // Detailed feedback
+  topStrengths      String[] // Array of top strengths
+  keyImprovements   String[] // Array of key improvements
+  
+  // Metrics
+  averageCompleteness Float
+  averageClarity    Float
+  averageTechnicalDepth Float
+  starMethodScore   Float?
+  
+  // Recommendations
+  recommendations   Json     // Array of ActionableRecommendation objects
+  
+  // Encouragement
+  motivationalMessage String @db.Text
+  
+  // Metadata
+  questionsAnswered Int
+  
+  createdAt         DateTime @default(now())
+  
+  @@map("interview_reports")
+}
